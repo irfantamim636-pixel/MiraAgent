@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mira Agent</string>
+    <string name="share_label">মিরাতে সেভ করুন</string>
+    <string name="tile_voice">Mira voice</string>
+    <string name="tile_scan">Mira scan</string>
+    <string name="widget_label">মিরা ব্রিফিং</string>
+    <string name="accessibility_description">আপনার বলা কাজ করতে মিরাকে দেয়: ব্যাক, হোম, স্ক্রল, লক, ট্যাপ, টাইপ, স্ক্রিন পড়া এবং বাছাই করা অ্যাপ লক। ব্যাংক, ওয়ালেট, পেমেন্ট ও ক্রিপ্টো অ্যাপ কখনো পড়া বা ছোঁয়া হয় না।</string>
+</resources>

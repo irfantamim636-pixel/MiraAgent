@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mira Agent</string>
+    <string name="share_label">Save to Mira</string>
+    <string name="tile_voice">Mira voice</string>
+    <string name="tile_scan">Mira scan</string>
+    <string name="widget_label">Mira briefing</string>
+    <string name="accessibility_description">Lets Mira perform the actions you ask for: back, home, scroll, lock, tap, type and read the screen, and lock apps you choose. Banking, wallet, payment and crypto apps are never read or touched.</string>
+</resources>

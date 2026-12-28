@@ -1,0 +1,212 @@
+package com.example.mira.phone
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.Intent
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Toast
+import com.example.mira.core.PaymentShield
+import com.example.mira.core.Prefs
+import com.example.mira.core.nfc
+import com.example.mira.core.t
+import com.example.mira.security.AppLock
+
+enum class UiResult { OK, BLOCKED, NOT_FOUND, PUBLISH, PROTECTED }
+
+class MiraAccessibilityService : AccessibilityService() {
+    companion object {
+        @Volatile var instance: MiraAccessibilityService? = null
+            private set
+    }
+
+    private var pasteBar: LinearLayout? = null
+
+    override fun onServiceConnected() { instance = this }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        removePasteBar()
+        return super.onUnbind(intent)
+    }
+
+    override fun onInterrupt() {}
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Only the foreground package name is needed for app lock; content is never read from events.
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = event.packageName?.toString() ?: return
+        if (event.className?.toString()?.startsWith("android.inputmethodservice") == true) return
+        AppLock.onForeground(this, pkg)
+    }
+
+    private fun label(pkg: String): String = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault("")
+
+    private fun shielded(pkg: String) = PaymentShield.isBlocked(pkg, label(pkg), Prefs.extraShieldApps)
+
+    /**
+     * The root of the app window Mira may act on. Returns null and flags [blocked] when any visible window
+     * belongs to a protected financial app (split screen and pop-ups included).
+     */
+    private fun safeRoot(): Pair<AccessibilityNodeInfo?, Boolean> {
+        val roots = windows.orEmpty().mapNotNull { it.root }
+        val active = rootInActiveWindow
+        for (root in roots + listOfNotNull(active)) {
+            val pkg = root.packageName?.toString() ?: continue
+            if (shielded(pkg)) return null to true
+        }
+        if (active != null && active.packageName != packageName) return active to false
+        return (roots.firstOrNull { it.packageName != packageName && it.packageName != "com.android.systemui" } ?: active) to false
+    }
+
+    private fun walk(node: AccessibilityNodeInfo?, depth: Int = 0, visit: (AccessibilityNodeInfo) -> Unit) {
+        if (node == null || depth > 40) return
+        visit(node)
+        for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1, visit)
+    }
+
+    private fun find(root: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo? {
+        val wanted = nfc(name).lowercase().trim()
+        var exact: AccessibilityNodeInfo? = null
+        var partial: AccessibilityNodeInfo? = null
+        walk(root) { n ->
+            if (!n.isVisibleToUser) return@walk
+            for (s in listOfNotNull(n.text, n.contentDescription, n.hintText)) {
+                val v = nfc(s.toString()).lowercase().trim()
+                if (v == wanted && exact == null) exact = n
+                else if (wanted.length > 1 && v.contains(wanted) && partial == null) partial = n
+            }
+        }
+        return exact ?: partial
+    }
+
+    fun labelOfMatch(name: String): String? {
+        val root = safeRoot().first ?: return null
+        val n = find(root, name) ?: return null
+        return (n.text ?: n.contentDescription ?: n.hintText)?.toString()
+    }
+
+    /** System screens that control Accessibility or Mira itself are never operated by voice. */
+    private fun protectedScreen(root: AccessibilityNodeInfo): Boolean {
+        val pkg = root.packageName?.toString().orEmpty()
+        if (!pkg.contains("settings", true) && !pkg.contains("permissioncontroller", true) && !pkg.contains("accessibility", true)) return false
+        val sensitive = listOf("mira", "accessibility", "অ্যাক্সেসিবিলিটি", "सुलभता", "एक्सेसिबिलिटी").map(::nfc)
+        var hit = false
+        walk(root) { n ->
+            val s = nfc("${n.text ?: ""} ${n.contentDescription ?: ""}").lowercase()
+            if (sensitive.any { s.contains(it) }) hit = true
+        }
+        return hit
+    }
+
+    fun tap(name: String): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        if (root != null && protectedScreen(root)) return UiResult.PROTECTED
+        val node = root?.let { find(it, name) } ?: return UiResult.NOT_FOUND
+        val text = listOfNotNull(node.text, node.contentDescription).joinToString(" ")
+        if (PaymentShield.isPublish(text) || PaymentShield.isPublish(name)) return UiResult.PUBLISH
+        var target: AccessibilityNodeInfo? = node
+        while (target != null && !target.isClickable) target = target.parent
+        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return UiResult.OK
+        val r = Rect().also { node.getBoundsInScreen(it) }
+        if (r.isEmpty) return UiResult.NOT_FOUND
+        return if (gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) UiResult.OK else UiResult.NOT_FOUND
+    }
+
+    fun type(text: String): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        root ?: return UiResult.NOT_FOUND
+        var field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (field == null || !field.isEditable) {
+            field = null
+            walk(root) { if (field == null && it.isEditable && it.isVisibleToUser) field = it }
+        }
+        val f = field ?: return UiResult.NOT_FOUND
+        if (f.isPassword) return UiResult.BLOCKED
+        val existing = if (f.isShowingHintText) "" else f.text?.toString().orEmpty()
+        val value = if (existing.isBlank()) text else "$existing $text"
+        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+        return if (f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) UiResult.OK else UiResult.NOT_FOUND
+    }
+
+    fun readScreen(): Pair<UiResult, String> {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED to ""
+        val lines = LinkedHashSet<String>()
+        walk(root) { n ->
+            if (n.isVisibleToUser && !n.isPassword) {
+                (n.text ?: n.contentDescription)?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            }
+        }
+        val text = lines.joinToString(". ").take(1800)
+        return (if (text.isEmpty()) UiResult.NOT_FOUND else UiResult.OK) to text
+    }
+
+    fun scroll(forward: Boolean): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        var scrollable: AccessibilityNodeInfo? = null
+        walk(root) { if (scrollable == null && it.isScrollable && it.isVisibleToUser) scrollable = it }
+        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        if (scrollable?.performAction(action) == true) return UiResult.OK
+        val m = resources.displayMetrics
+        val x = m.widthPixels / 2f
+        val (from, to) = if (forward) 0.72f to 0.28f else 0.28f to 0.72f
+        return if (gesture(x, m.heightPixels * from, x, m.heightPixels * to, 320)) UiResult.OK else UiResult.NOT_FOUND
+    }
+
+    private fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long): Boolean {
+        val path = Path().apply { moveTo(x1, y1); lineTo(x2, y2) }
+        return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, ms)).build(), null, null)
+    }
+
+    /**
+     * Shows a floating "Paste here" bar over other apps. The user focuses the caption field and taps it.
+     * Mira only fills the text; publishing is always a manual tap by the user.
+     */
+    fun offerPaste(text: String) {
+        removePasteBar()
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val bar = LinearLayout(this)
+        bar.addView(Button(this).apply {
+            this.text = t("Paste here", "এখানে পেস্ট করুন", "यहाँ पेस्ट करें")
+            setOnClickListener {
+                val result = type(text)
+                val message = when (result) {
+                    UiResult.OK -> t("Pasted. Review it and tap Publish yourself.", "পেস্ট হয়েছে। দেখে নিজে Publish চাপুন।", "पेस्ट हो गया। देखकर खुद Publish दबाएँ।")
+                    UiResult.BLOCKED -> t("Blocked by payment shield", "পেমেন্ট শিল্ড আটকেছে", "पेमेंट शील्ड ने रोका")
+                    else -> t("Tap a text field first", "আগে একটি লেখার ঘরে ট্যাপ করুন", "पहले टेक्स्ट बॉक्स पर टैप करें")
+                }
+                Toast.makeText(this@MiraAccessibilityService, message, Toast.LENGTH_LONG).show()
+                if (result == UiResult.OK) removePasteBar()
+            }
+        })
+        bar.addView(Button(this).apply { this.text = "✕"; setOnClickListener { removePasteBar() } })
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.END; y = 160 }
+        wm.addView(bar, lp)
+        pasteBar = bar
+        Handler(Looper.getMainLooper()).postDelayed({ if (pasteBar === bar) removePasteBar() }, 5 * 60_000L)
+    }
+
+    private fun removePasteBar() {
+        pasteBar?.let { runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) } }
+        pasteBar = null
+    }
+}

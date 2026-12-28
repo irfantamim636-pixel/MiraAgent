@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mira Agent</string>
+    <string name="share_label">मीरा में सेव करें</string>
+    <string name="tile_voice">Mira voice</string>
+    <string name="tile_scan">Mira scan</string>
+    <string name="widget_label">मीरा ब्रीफिंग</string>
+    <string name="accessibility_description">आपके कहे काम करने देता है: पीछे, होम, स्क्रॉल, लॉक, टैप, टाइप, स्क्रीन पढ़ना और चुने ऐप लॉक करना। बैंक, वॉलेट, पेमेंट और क्रिप्टो ऐप कभी नहीं पढ़े या छुए जाते।</string>
+</resources>

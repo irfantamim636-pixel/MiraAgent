@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="library" path="library/" />
+    <files-path name="voice" path="voice/" />
+    <cache-path name="updates" path="updates/" />
+    <cache-path name="scan" path="scan/" />
+</paths>
