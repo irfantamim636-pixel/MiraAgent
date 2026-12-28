@@ -582,7 +582,11 @@ object Assistant {
                 main.post {
                     if (user.isNotEmpty()) LocalStore.addLine(mood.name, "User", user)
                     // Saying "cancel" (in any of the three languages) ends the live session.
-                    if (CommandParser.parse(user).action == Action.CANCEL) { stopLive(); return@post }
+                    val liveCmd = CommandParser.parse(user)
+                    if (liveCmd.action == Action.CANCEL) { stopLive(); return@post }
+                    if (liveCmd.action in phoneControl) {
+                        execute(liveCmd, lang, fromVoice = false)
+                    }
                     if (mira.isNotEmpty()) { LocalStore.addLine(mood.name, "Mira", mira); lastReply = mira to Lang.detect(mira, lang) }
                 }
             }
