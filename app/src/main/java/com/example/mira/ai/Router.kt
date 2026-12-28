@@ -83,7 +83,7 @@ object Router {
 
     private fun penalise(name: String, e: Throwable) {
         // Being offline is not the provider's fault; only quota and server/API errors trigger the cooldown.
-        if (e is ApiException) Prefs.setCooldown(name, System.currentTimeMillis() + COOLDOWN)
+        if (e is ApiException && e.code != 503) Prefs.setCooldown(name, System.currentTimeMillis() + COOLDOWN)
     }
 
     suspend fun chat(c: Connector, system: String, prompt: String): String {

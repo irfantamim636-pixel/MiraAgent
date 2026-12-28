@@ -16,12 +16,12 @@ class Listener(private val context: Context) {
     private var session = 0
     var active = false
         private set
-    private var offlineFailed = false
+    private var offlineFailedLang: Lang? = null
 
     fun available() = SpeechRecognizer.isRecognitionAvailable(context)
 
     private fun create(): SpeechRecognizer =
-        if (Build.VERSION.SDK_INT >= 31 && Prefs.preferOffline && !offlineFailed && SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
+        if (Build.VERSION.SDK_INT >= 31 && Prefs.preferOffline && offlineFailedLang != Prefs.language && SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
             SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         else SpeechRecognizer.createSpeechRecognizer(context)
 
@@ -55,7 +55,7 @@ class Listener(private val context: Context) {
                 if (mine != session) return
                 end()
                 // 12/13: the offline pack for this language is unsupported or missing; use the online service next time.
-                if (error == 12 || error == 13) offlineFailed = true
+                if (error == 12 || error == 13) offlineFailedLang = lang
                 onError(error)
             }
         })
@@ -65,7 +65,7 @@ class Listener(private val context: Context) {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang.tag)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-        if (Prefs.preferOffline && !offlineFailed) intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        if (Prefs.preferOffline && offlineFailedLang != lang) intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         if (Build.VERSION.SDK_INT >= 34) {
             intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
             intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, ArrayList(Lang.entries.map { it.tag }))

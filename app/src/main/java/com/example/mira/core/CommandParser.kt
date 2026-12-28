@@ -103,7 +103,7 @@ object CommandParser {
         val names = linkedSetOf("mira", "meera", "মীরা", "মিরা", "मीरा", "मिरा")
         if (wakeName.isNotBlank()) names.add(wakeName.trim())
         val alt = names.joinToString("|") { Regex.escape(nfc(it)) }
-        val m = Regex("^(?:(?:hey|hi|ok|okay|হেই|এই|हे|अरे) )?(?:$alt)(?![\\p{L}\\p{M}])[,.!।]?\\s*(.*)$", RegexOption.IGNORE_CASE)
+        val m = Regex("(?:^|\\s)(?:(?:hey|hi|ok|okay|হেই|এই|हे|अरे)\\s+)?(?:$alt)(?![\\p{L}\\p{M}])[,.!।]?\\s*(.*)$", RegexOption.IGNORE_CASE)
             .find(normalize(text)) ?: return null
         return m.groupValues[1].trim()
     }

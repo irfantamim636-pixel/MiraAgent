@@ -18,6 +18,7 @@ import com.example.mira.core.Assistant
 import com.example.mira.core.Prefs
 import com.example.mira.core.t
 import com.example.mira.speech.Pulse
+import com.example.mira.speech.VoskWake
 import com.example.mira.ui.MainActivity
 import kotlinx.coroutines.*
 
@@ -54,12 +55,15 @@ class WakeService : Service() {
         } catch (e: Exception) {
             stopSelf(); return START_NOT_STICKY
         }
-        Assistant.wakeActive = true
-        Assistant.resumeWake()
+        Assistant.wakeActive = false
+        VoskWake.start(this, Prefs.wakeName) {
+            Assistant.startListening(Prefs.language)
+        }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        VoskWake.stop()
         Assistant.pauseWake()
         Assistant.wakeActive = false
         super.onDestroy()
