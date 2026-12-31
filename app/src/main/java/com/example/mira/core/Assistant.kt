@@ -63,6 +63,8 @@ object Assistant {
     private var draft = ""
     private var work: Job? = null
     private var liveSession: LiveSession? = null
+    private var lastExecCmd = ""
+    private var lastExecAt = 0L
     private var queued: (() -> Unit)? = null
     private var micHolds = 0
     private var ids = 0L
@@ -424,8 +426,8 @@ object Assistant {
             Action.BACK -> global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             Action.HOME -> global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
             Action.LOCK -> global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-            Action.SCROLL_DOWN -> withAccessibility { ui(it.scroll(true)) }
-            Action.SCROLL_UP -> withAccessibility { ui(it.scroll(false)) }
+            Action.SCROLL_DOWN -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_DOWN" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_DOWN"; lastExecAt = now; withAccessibility { ui(it.scroll(true)) } }
+            Action.SCROLL_UP -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_UP" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_UP"; lastExecAt = now; withAccessibility { ui(it.scroll(false)) } }
             Action.TAP -> withAccessibility { service ->
                 val label = service.labelOfMatch(cmd.arg) ?: cmd.arg
                 if (PaymentShield.isRisky(label) || PaymentShield.isRisky(cmd.arg))
@@ -434,7 +436,13 @@ object Assistant {
                     }
                 else ui(service.tap(cmd.arg))
             }
-            Action.TYPE -> withAccessibility { ui(it.type(cmd.arg)) }
+            Action.TYPE -> withAccessibility {
+                when {
+                    cmd.arg == "__ENTER__" -> ui(it.submitSearch())
+                    cmd.arg.startsWith("__SUBMIT__:") -> ui(it.type(cmd.arg.removePrefix("__SUBMIT__:"), submit = true))
+                    else -> ui(it.type(cmd.arg))
+                }
+            }
             Action.READ_SCREEN -> withAccessibility {
                 val (result, text) = it.readScreen()
                 if (result == UiResult.OK) reply(text, Lang.detect(text, lang), fromVoice) else ui(result)
@@ -478,6 +486,12 @@ object Assistant {
                     say("Draft ready. Review it and tap save yourself.", "খসড়া তৈরি। দেখে নিজে সেভ করুন।", "ड्राफ़्ट तैयार है। देखकर खुद सेव करें।") else failed()
             }
             Action.PLAY_VIDEO, Action.SHARE_VIDEO -> {
+                val svc = MiraAccessibilityService.instance
+                if (cmd.action == Action.PLAY_VIDEO && svc != null && !cmd.arg.contains("mx", true)) {
+                    val res = if (cmd.arg == "__FIRST__") svc.playFirstOnScreen() else svc.tap(cmd.arg)
+                    if (res == UiResult.OK) { done(); return }
+                    if (cmd.arg == "__FIRST__") { ui(res); return }
+                }
                 if (needs(PhoneControl.videoPermission)) return
                 val video = PhoneControl.findVideo(app, cmd.arg)
                 when {

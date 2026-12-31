@@ -121,6 +121,14 @@ object CommandParser {
     }
 
     fun parse(raw: String, connectorNames: List<String> = emptyList()): Command {
+        val _raw = nfc(raw).lowercase().trim().trimEnd('.', '?', '!', '।')
+        if (Regex("^(?:press|hit)? ?enter$|^submit$|^এন্টার(?: চাপো| দাও)?$|^সার্চ(?: চাপো| দাও)?$|^(?:एंटर|सर्च) दबाओ$").matches(_raw))
+            return Command(Action.TYPE, "__ENTER__")
+        Regex("^(?:search(?: for)?|find) (.+)$").find(_raw)?.let { return Command(Action.TYPE, "__SUBMIT__:" + it.groupValues[1].trim()) }
+        Regex("^(.+?) (?:লিখে )?সার্চ (?:দাও|করো|দিন|করে দাও)$").find(_raw)?.let { return Command(Action.TYPE, "__SUBMIT__:" + it.groupValues[1].trim()) }
+        Regex("^(.+?) (?:लिखकर )?(?:सर्च|खोज)(?: करो| दो)?$").find(_raw)?.let { return Command(Action.TYPE, "__SUBMIT__:" + it.groupValues[1].trim()) }
+        if (Regex("^(?:play (?:the )?(?:first|this|top) video|(?:প্রথম )?ভিডিও(?:টা|টি)? (?:প্লে করো|চালাও)|(?:पहली|पहला|यह) वीडियो (?:चलाओ|प्ले करो))$").matches(_raw))
+            return Command(Action.PLAY_VIDEO, "__FIRST__")
         var text = normalize(raw)
         text = text.replace(re("^$PLEASE"), "")
         if (forbiddenToggle.any { re("^$it$").matches(text) }) return Command(Action.REFUSED_TOGGLE)
