@@ -80,7 +80,7 @@ class LiveSession(
                     .put("parameters", JSONObject()
                         .put("type", "OBJECT")
                         .put("properties", JSONObject().put("command", JSONObject().put("type", "STRING").put("description", "Canonical English command for Mira.")))
-                        .put("required", JSONArray().put("command")))))))
+                        .put("required", JSONArray().put("command"))))))))
     }
 
     private fun handle(raw: String) {
