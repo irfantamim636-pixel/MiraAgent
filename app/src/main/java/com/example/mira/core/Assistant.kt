@@ -163,9 +163,18 @@ object Assistant {
         // The wake loop stays active while thinking so that "cancel" can be heard.
         if (status.value == Status.LISTENING) return
         if (!PhoneControl.granted(app, Manifest.permission.RECORD_AUDIO)) return
-        VoskWake.start(app, Prefs.wakeName, { msg -> notice.value = msg }) {
+        VoskWake.start(app, Prefs.wakeName, { msg ->
+            notice.value = msg
+            if (msg.contains("error", ignoreCase = true)) add(false, msg)
+        }) {
             if (!live.value.active && micHolds == 0 && !speaker.speaking) {
-                startListening(Prefs.language)
+                val lang = Prefs.language
+                val greeting = lang.pick(
+                    "Yes, I'm listening. What can I do for you?",
+                    "জি, আমি শুনতে পাচ্ছি, বলুন কী করতে পারি?",
+                    "जी, मैं सुन रही हूँ, बताइए क्या कर सकती हूँ?"
+                )
+                say(greeting, lang) { startListening(lang) }
             }
         }
     }

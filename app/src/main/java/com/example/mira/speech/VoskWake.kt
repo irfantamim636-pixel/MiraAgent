@@ -10,7 +10,7 @@ import org.vosk.android.RecognitionListener
 import org.vosk.android.SpeechService
 import org.vosk.android.StorageService
 
-/** Always-on offline wake-word detector using Vosk with visible status callbacks. */
+/** Always-on offline wake-word detector using Vosk with phonetic matching and status callbacks. */
 object VoskWake {
     private var model: Model? = null
     private var service: SpeechService? = null
@@ -19,6 +19,8 @@ object VoskWake {
     private val main = Handler(Looper.getMainLooper())
     @Volatile var running = false
         private set
+
+    private val triggers = listOf("mira", "meera", "mera", "mirror", "miraa", "my ra")
 
     fun start(context: Context, wakeName: String, onStatus: (String) -> Unit = {}, onWake: () -> Unit) {
         if (running || loading) return
@@ -49,7 +51,11 @@ object VoskWake {
     private fun startWithModel(m: Model, wakeName: String, onStatus: (String) -> Unit, onWake: () -> Unit) {
         if (running) return
         runCatching {
-            val words = linkedSetOf("mira", "meera", "hey mira", "ok mira", "[unk]")
+            val words = linkedSetOf(
+                "mira", "meera", "mera", "mirror", "my ra",
+                "hey mira", "ok mira", "hi mira", "hello mira",
+                "hey mirror", "ok mirror", "[unk]"
+            )
             val custom = wakeName.trim().lowercase()
             wakeNameCache = custom.takeIf { it.isNotEmpty() && it.all { ch -> ch in 'a'..'z' || ch == ' ' } } ?: ""
             if (wakeNameCache.isNotEmpty()) {
@@ -72,7 +78,7 @@ object VoskWake {
                 }
                 override fun onTimeout() {}
             })
-            onStatus("Wake listening: \"$wakeName\"")
+            onStatus("Wake ready: \"$wakeName\"")
         }.onFailure {
             stop()
             onStatus("Vosk start error: ${it.message}")
@@ -86,7 +92,8 @@ object VoskWake {
             (o.optString("text").ifEmpty { o.optString("partial") }).lowercase()
         }.getOrDefault("")
         val c = wakeNameCache
-        if (text.contains("mira") || text.contains("meera") || (c.isNotEmpty() && text.contains(c))) {
+        val hit = triggers.any { text.contains(it) } || (c.isNotEmpty() && text.contains(c))
+        if (hit) {
             stop()
             main.post { onWake() }
         }
