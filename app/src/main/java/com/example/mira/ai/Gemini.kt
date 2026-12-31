@@ -54,6 +54,7 @@ object Gemini {
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", userParts)))
         if (system.isNotEmpty()) body.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+        body.put("generationConfig", JSONObject().put("maxOutputTokens", 512).put("temperature", 0.4))
         val response = try {
             call(Prefs.textModel, body)
         } catch (e: ApiException) {

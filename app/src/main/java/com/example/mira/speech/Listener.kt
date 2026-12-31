@@ -64,6 +64,8 @@ class Listener(private val context: Context) {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang.tag)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         if (Prefs.preferOffline && offlineFailedLang != lang) intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         if (Build.VERSION.SDK_INT >= 34) {
