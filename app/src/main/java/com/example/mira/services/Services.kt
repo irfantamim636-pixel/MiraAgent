@@ -55,10 +55,8 @@ class WakeService : Service() {
         } catch (e: Exception) {
             stopSelf(); return START_NOT_STICKY
         }
-        Assistant.wakeActive = false
-        VoskWake.start(this, Prefs.wakeName) {
-            Assistant.startListening(Prefs.language)
-        }
+        Assistant.wakeActive = true
+        Assistant.resumeWake(300)
         return START_NOT_STICKY
     }
 

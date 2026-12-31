@@ -21,6 +21,7 @@ import com.example.mira.services.BubbleService
 import com.example.mira.services.ScanActivity
 import com.example.mira.speech.Listener
 import com.example.mira.speech.Pulse
+import com.example.mira.speech.VoskWake
 import com.example.mira.speech.Speaker
 import com.example.mira.ui.MainActivity
 import kotlinx.coroutines.*
@@ -152,6 +153,7 @@ object Assistant {
 
     fun pauseWake() {
         main.removeCallbacks(wakeRunnable)
+        VoskWake.stop()
         if (wakeListening) { wakeListening = false; listener.cancel() }
     }
 
@@ -160,15 +162,12 @@ object Assistant {
             speaker.speaking) return
         // The wake loop stays active while thinking so that "cancel" can be heard.
         if (status.value == Status.LISTENING) return
-        if (!listener.available() || !PhoneControl.granted(app, Manifest.permission.RECORD_AUDIO)) return
-        wakeListening = true
-        listener.listen(Prefs.language, {}, { heard ->
-            wakeListening = false
-            onWakeHeard(heard)
-        }, { code ->
-            wakeListening = false
-            if (code != 9) resumeWake(when (code) { 6, 7 -> 250L; 8, 10, 11 -> 2000L; else -> 5000L })
-        })
+        if (!PhoneControl.granted(app, Manifest.permission.RECORD_AUDIO)) return
+        VoskWake.start(app, Prefs.wakeName, { msg -> notice.value = msg }) {
+            if (!live.value.active && micHolds == 0 && !speaker.speaking) {
+                startListening(Prefs.language)
+            }
+        }
     }
 
     private fun onWakeHeard(heard: String) {
@@ -535,6 +534,15 @@ object Assistant {
             Action.QUESTION -> thinking(lang, fromVoice) {
                 // Standalone questions are shown on screen only and never written to chat history.
                 val answer = Router.ask(Prompts.system(Prefs.mood, lang), contextPrompt(cmd.arg))
+                val trimmed = answer.text.trim()
+                if (trimmed.startsWith("CMD:", ignoreCase = true)) {
+                    val rawCmd = trimmed.removePrefix("CMD:").removePrefix("cmd:").trim().lines().first().trim()
+                    val parsed = CommandParser.parse(rawCmd)
+                    if (parsed.action != Action.QUESTION && parsed.action != Action.REFUSED_TOGGLE) {
+                        main.post { execute(parsed, lang, fromVoice) }
+                        return@thinking
+                    }
+                }
                 remember(cmd.arg, answer.text)
                 reply(answer.text, lang, fromVoice, answer.provider)
             }
@@ -591,6 +599,13 @@ object Assistant {
                 }
             }
             override fun onLevel(level: Float, speaking: Boolean) { Pulse.level.value = level }
+            override fun onToolCall(command: String): String {
+                val cmd = CommandParser.parse(command)
+                if (cmd.action == Action.REFUSED_TOGGLE) return "refused: security setting cannot be changed by voice"
+                if (cmd.action in phoneControl && !Prefs.masterOn) return "Mira master switch is off"
+                main.post { execute(cmd, lang, fromVoice = false) }
+                return "executed: ${cmd.action.name}"
+            }
             override fun onClosed(error: String?) {
                 main.post {
                     if (liveSession !== session && liveSession != null) return@post

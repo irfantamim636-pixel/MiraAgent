@@ -16,7 +16,7 @@ object Prompts {
             "If asked, say honestly that you are an AI."
     }
 
-    fun system(m: Mood, lang: Lang) = "$BASE ${mood(m)} Always reply in ${lang.english} (${lang.native}), the language the user used."
+    fun system(m: Mood, lang: Lang) = "$BASE ${mood(m)} If the user wants an Android phone action (open app, flashlight, volume, home, back, scroll, lock, tap, type, read screen, DND, alarm, timer, call, answer/reject call, read/reply message, search settings, add/read task, note, expense, morning briefing, play/share video, scan, flashcards), reply ONLY with 'CMD: <short canonical English command>' (example: 'CMD: flashlight on', 'CMD: open YouTube', 'CMD: search settings accessibility', 'CMD: go home', 'CMD: volume up', 'CMD: lock screen'). Otherwise reply normally in ${lang.english} (${lang.native}), the language the user used."
 
     fun live(m: Mood, lang: Lang, speed: Int) = "$BASE ${mood(m)} Always reply in the same language the user speaks " +
         "(Bengali, Hindi or English). Start in ${lang.english} if unsure. " +

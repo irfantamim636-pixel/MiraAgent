@@ -28,6 +28,7 @@ class LiveSession(
         fun onCaption(user: String, mira: String)
         fun onTurn(user: String, mira: String)
         fun onLevel(level: Float, speaking: Boolean)
+        fun onToolCall(command: String): String = "ok"
         /** Called exactly once. [error] is null after a normal stop. */
         fun onClosed(error: String?)
     }
@@ -71,7 +72,15 @@ class LiveSession(
                     JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName)))))
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instruction))))
             .put("inputAudioTranscription", JSONObject())
-            .put("outputAudioTranscription", JSONObject()))
+            .put("outputAudioTranscription", JSONObject())
+            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(
+                JSONObject()
+                    .put("name", "run_phone_command")
+                    .put("description", "Execute an Android phone control or offline utility command. Pass a short canonical English command like: flashlight on, flashlight off, open YouTube, volume up, volume down, mute, go home, go back, scroll down, scroll up, lock screen, read screen, tap Search, type hello, do not disturb on, set alarm for 7 am, timer 5 minutes, good morning, my tasks, today expenses.")
+                    .put("parameters", JSONObject()
+                        .put("type", "OBJECT")
+                        .put("properties", JSONObject().put("command", JSONObject().put("type", "STRING").put("description", "Canonical English command for Mira.")))
+                        .put("required", JSONArray().put("command")))))))
     }
 
     private fun handle(raw: String) {
@@ -84,6 +93,19 @@ class LiveSession(
             return
         }
         if (msg.has("goAway")) { finish("The server ended the session (time limit). Start Live again to continue."); return }
+        msg.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.let { calls ->
+            val responses = JSONArray()
+            for (i in 0 until calls.length()) {
+                val fc = calls.getJSONObject(i)
+                val id = fc.optString("id")
+                val name = fc.optString("name")
+                val cmd = fc.optJSONObject("args")?.optString("command").orEmpty()
+                val res = if (name == "run_phone_command" && cmd.isNotBlank()) runCatching { listener.onToolCall(cmd) }.getOrElse { "failed: ${it.message}" } else "ignored"
+                responses.put(JSONObject().put("id", id).put("name", name).put("response", JSONObject().put("result", res)))
+            }
+            socket?.send(JSONObject().put("toolResponse", JSONObject().put("functionResponses", responses)).toString())
+            return
+        }
         val content = msg.optJSONObject("serverContent") ?: return
         if (content.optBoolean("interrupted")) { playQueue.clear(); track?.run { pause(); flush(); play() } }
         content.optJSONObject("inputTranscription")?.optString("text")?.let { userText.append(it) }
