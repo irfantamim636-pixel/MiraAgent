@@ -257,7 +257,7 @@ fun SettingsScreen(version: Int, query: String, onQuery: (String) -> Unit, openF
         add(keyRow("OpenRouter", SecureStore.OPENROUTER))
         add(keyRow("NVIDIA", SecureStore.NVIDIA))
         add(Row_(gAi, L("Gemini text model", "Gemini টেক্সট মডেল", "Gemini टेक्स्ट मॉडल"), "model", Prefs.textModel) {
-            sheet = Sheet.Inputs("Gemini model", listOf(Triple("Model ID", Prefs.textModel, false))) { Prefs.textModel = it[0].trim().ifEmpty { "gemini-3.8-flash" }; null }
+            sheet = Sheet.Inputs("Gemini model", listOf(Triple("Model ID", Prefs.textModel, false))) { Prefs.textModel = it[0].trim().ifEmpty { "gemini-3.5-flash-lite" }; null }
         })
         Connectors.all().forEach { c ->
             val cooling = Router.coolingDown(c.name)

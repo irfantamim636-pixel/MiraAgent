@@ -54,7 +54,7 @@ object Prefs {
     var customBackground by Str("background", "")
     var updateRepo by Str("update_repo", "")
     var updateBranch by Str("update_branch", "main")
-    var textModel by Str("text_model", "gemini-3.8-flash")
+    var textModel by Str("text_model", "gemini-3.5-flash-lite")
     var onboarded by Bool("onboarded", false)
 
     var mood: Mood

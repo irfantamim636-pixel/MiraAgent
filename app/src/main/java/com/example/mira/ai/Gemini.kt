@@ -17,7 +17,7 @@ object Gemini {
     const val LIVE_MODEL = "gemini-3.8-live"
     const val TTS_MODEL = "gemini-3.8-flash-lite-tts"
     private const val BASE = "https://generativelanguage.googleapis.com/v1beta"
-    private const val FALLBACK_MODEL = "gemini-flash-latest"
+    private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
     private val VOICES = listOf("Kore", "Puck", "Aoede", "Charon", "Leda")
 
     fun key() = SecureStore.get(SecureStore.GEMINI).trim()
