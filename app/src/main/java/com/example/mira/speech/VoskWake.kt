@@ -85,15 +85,24 @@ object VoskWake {
         }
     }
 
+    private var lastWakeAt = 0L
+
     private fun check(json: String?, onWake: () -> Unit) {
         if (json.isNullOrBlank() || !running) return
+        val now = System.currentTimeMillis()
+        if (now - lastWakeAt < 4000L) return
         val text = runCatching {
             val o = JSONObject(json)
-            (o.optString("text").ifEmpty { o.optString("partial") }).lowercase()
+            (o.optString("text").ifEmpty { o.optString("partial") }).lowercase().trim()
         }.getOrDefault("")
-        val c = wakeNameCache
-        val hit = triggers.any { text.contains(it) } || (c.isNotEmpty() && text.contains(c))
+        if (text.isEmpty() || text == "[unk]") return
+        val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() && it != "[unk]" }
+        val strictTriggers = setOf("mira", "meera", "myra", "heymira", "himira", "okmira")
+        val c = wakeNameCache.lowercase().trim()
+        val hit = words.any { it in strictTriggers || (c.length >= 3 && it == c) } ||
+            text.contains("hey mira") || text.contains("hi mira") || text.contains("ok mira")
         if (hit) {
+            lastWakeAt = now
             stop()
             main.post { onWake() }
         }
