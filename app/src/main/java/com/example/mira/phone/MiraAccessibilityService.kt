@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -77,19 +78,28 @@ class MiraAccessibilityService : AccessibilityService() {
         for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1, visit)
     }
 
+    fun foregroundPackage(): String = safeRoot().first?.packageName?.toString().orEmpty()
+
     private fun find(root: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo? {
         val wanted = nfc(name).lowercase().trim()
+        val tokens = wanted.split(Regex("\\s+")).filter { it.length > 1 }
         var exact: AccessibilityNodeInfo? = null
         var partial: AccessibilityNodeInfo? = null
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = 0
         walk(root) { n ->
             if (!n.isVisibleToUser) return@walk
             for (s in listOfNotNull(n.text, n.contentDescription, n.hintText)) {
                 val v = nfc(s.toString()).lowercase().trim()
                 if (v == wanted && exact == null) exact = n
                 else if (wanted.length > 1 && v.contains(wanted) && partial == null) partial = n
+                else if (tokens.size >= 2) {
+                    val score = tokens.count { v.contains(it) }
+                    if (score > bestScore) { bestScore = score; best = n }
+                }
             }
         }
-        return exact ?: partial
+        return exact ?: partial ?: (if (bestScore >= 1) best else null)
     }
 
     fun labelOfMatch(name: String): String? {
@@ -126,7 +136,7 @@ class MiraAccessibilityService : AccessibilityService() {
         return if (gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) UiResult.OK else UiResult.NOT_FOUND
     }
 
-    fun type(text: String): UiResult {
+    fun type(text: String, submit: Boolean = false): UiResult {
         val (root, blocked) = safeRoot()
         if (blocked) return UiResult.BLOCKED
         root ?: return UiResult.NOT_FOUND
@@ -138,9 +148,60 @@ class MiraAccessibilityService : AccessibilityService() {
         val f = field ?: return UiResult.NOT_FOUND
         if (f.isPassword) return UiResult.BLOCKED
         val existing = if (f.isShowingHintText) "" else f.text?.toString().orEmpty()
-        val value = if (existing.isBlank()) text else "$existing $text"
+        val value = if (submit || existing.isBlank()) text else "$existing $text"
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
-        return if (f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) UiResult.OK else UiResult.NOT_FOUND
+        val ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (ok && submit) {
+            Handler(Looper.getMainLooper()).postDelayed({ submitSearch() }, 250)
+        }
+        return if (ok) UiResult.OK else UiResult.NOT_FOUND
+    }
+
+    fun submitSearch(): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        root ?: return UiResult.NOT_FOUND
+        var field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (field == null || !field.isEditable) {
+            field = null
+            walk(root) { if (field == null && it.isEditable && it.isVisibleToUser) field = it }
+        }
+        if (field != null && Build.VERSION.SDK_INT >= 30) {
+            if (field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) return UiResult.OK
+        }
+        val keys = listOf("search", "go", "enter", "submit", "সার্চ", "খুঁজুন", "खोजें", "सर्च")
+        var btn: AccessibilityNodeInfo? = null
+        walk(root) { n ->
+            if (btn != null || !n.isVisibleToUser || n.isEditable) return@walk
+            val lbl = nfc("${n.text ?: ""} ${n.contentDescription ?: ""}").lowercase().trim()
+            if (lbl.isNotEmpty() && keys.any { lbl == it || lbl.contains(it) }) btn = n
+        }
+        var target: AccessibilityNodeInfo? = btn
+        while (target != null && !target.isClickable) target = target.parent
+        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return UiResult.OK
+        btn?.let {
+            val r = Rect().also { b -> it.getBoundsInScreen(b) }
+            if (!r.isEmpty && gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) return UiResult.OK
+        }
+        return UiResult.NOT_FOUND
+    }
+
+    fun playFirstOnScreen(): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        root ?: return UiResult.NOT_FOUND
+        val h = resources.displayMetrics.heightPixels
+        var candidate: AccessibilityNodeInfo? = null
+        walk(root) { n ->
+            if (candidate != null || !n.isVisibleToUser || !n.isClickable || n.isEditable) return@walk
+            val desc = "${n.text ?: ""} ${n.contentDescription ?: ""}".trim()
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            if (desc.length >= 12 && r.top > h * 0.12 && r.bottom < h * 0.9 && r.height() > 80) candidate = n
+        }
+        val target = candidate ?: return UiResult.NOT_FOUND
+        if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return UiResult.OK
+        val r = Rect().also { target.getBoundsInScreen(it) }
+        return if (!r.isEmpty && gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) UiResult.OK else UiResult.NOT_FOUND
     }
 
     fun readScreen(): Pair<UiResult, String> {
@@ -159,14 +220,17 @@ class MiraAccessibilityService : AccessibilityService() {
     fun scroll(forward: Boolean): UiResult {
         val (root, blocked) = safeRoot()
         if (blocked) return UiResult.BLOCKED
+        val pkg = root?.packageName?.toString().orEmpty().lowercase()
+        val m = resources.displayMetrics
+        val x = m.widthPixels * 0.45f
+        val (from, to) = if (forward) 0.78f to 0.20f else 0.25f to 0.80f
+        // Always perform a clean vertical center swipe on video feeds & general screens so ViewPager never swipes sideways into Profile.
+        if (gesture(x, m.heightPixels * from, x, m.heightPixels * to, 280)) return UiResult.OK
+        if (pkg.contains("musically") || pkg.contains("tiktok") || pkg.contains("trill")) return UiResult.NOT_FOUND
         var scrollable: AccessibilityNodeInfo? = null
         walk(root) { if (scrollable == null && it.isScrollable && it.isVisibleToUser) scrollable = it }
         val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-        if (scrollable?.performAction(action) == true) return UiResult.OK
-        val m = resources.displayMetrics
-        val x = m.widthPixels / 2f
-        val (from, to) = if (forward) 0.72f to 0.28f else 0.28f to 0.72f
-        return if (gesture(x, m.heightPixels * from, x, m.heightPixels * to, 320)) UiResult.OK else UiResult.NOT_FOUND
+        return if (scrollable?.performAction(action) == true) UiResult.OK else UiResult.NOT_FOUND
     }
 
     private fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long): Boolean {
