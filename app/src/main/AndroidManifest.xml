@@ -112,6 +112,10 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
         <service
+            android:name=".services.LiveService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <service
             android:name=".services.BubbleService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

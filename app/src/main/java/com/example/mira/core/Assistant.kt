@@ -590,6 +590,7 @@ object Assistant {
         val history = current?.takeIf { it.mood == mood.name }?.lines?.takeLast(12)?.joinToString("\n") { "${it.role}: ${it.text.take(300)}" }.orEmpty()
         val voice = if (Prefs.maleVoice) "Puck" else "Kore"
         live.value = LiveState(active = true)
+        runCatching { app.startForegroundService(Intent().setClassName(app, "com.example.mira.services.LiveService")) }
         var session: LiveSession? = null
         session = LiveSession(app, voice, Prompts.live(mood, lang, Prefs.speechSpeed), history, Prefs.speechOutput, object : LiveSession.Listener {
             fun ui(block: () -> Unit) { main.post { if (liveSession === session) block() } }
@@ -620,6 +621,7 @@ object Assistant {
                     if (liveSession !== session && liveSession != null) return@post
                     liveSession = null
                     live.value = LiveState()
+                    runCatching { app.stopService(Intent().setClassName(app, "com.example.mira.services.LiveService")) }
                     Pulse.level.value = 0f
                     if (error != null) notice.value = t("Live ended: ", "লাইভ শেষ: ", "लाइव समाप्त: ") + error
                     releaseMic()
@@ -630,5 +632,5 @@ object Assistant {
         session.start(Gemini.key())
     }
 
-    fun stopLive() { liveSession?.stop() }
+    fun stopLive() { liveSession?.stop(); runCatching { app.stopService(Intent().setClassName(app, "com.example.mira.services.LiveService")) } }
 }

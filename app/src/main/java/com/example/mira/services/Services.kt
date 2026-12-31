@@ -159,3 +159,27 @@ class BubbleService : Service() {
         super.onDestroy()
     }
 }
+
+/** Keeps Mira Live active in the background when opening YouTube, Settings, or other apps. */
+class LiveService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP) {
+            Assistant.stopLive()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val n = notification(
+            "live",
+            t("Mira Live is active", "মিরা লাইভ চালু আছে", "मीरा लाइव चालू है"),
+            STOP
+        )
+        try {
+            if (Build.VERSION.SDK_INT >= 30) startForeground(3, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(3, n)
+        } catch (e: Exception) {
+            stopSelf(); return START_NOT_STICKY
+        }
+        return START_NOT_STICKY
+    }
+}

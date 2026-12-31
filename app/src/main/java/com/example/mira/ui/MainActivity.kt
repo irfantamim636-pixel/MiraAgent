@@ -85,8 +85,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Live holds the microphone without a foreground service, so it ends when Mira leaves the screen.
-        if (!isChangingConfigurations) Assistant.stopLive()
+        // Keep Live active in the background via LiveService so opening YouTube/Settings won't end it.
     }
 }
 
