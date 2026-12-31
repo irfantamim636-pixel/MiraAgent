@@ -97,7 +97,7 @@ fun TalkScreen(version: Int) {
                 if (live.mira.isNotBlank()) SectionCard(Modifier.padding(top = 8.dp)) {
                     Text("Mira", style = MaterialTheme.typography.labelSmall); Text(live.mira)
                 }
-                Text(t("Phone control is not available during Live.", "লাইভ চলাকালীন ফোন নিয়ন্ত্রণ নেই।", "लाइव के दौरान फ़ोन कंट्रोल उपलब्ध नहीं है।"),
+                Text(t("Phone control is active during Live.", "লাইভ চলাকালীন ফোন নিয়ন্ত্রণ চালু আছে।", "लाइव के दौरान फ़ोन कंट्रोल चालू है।"),
                     Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
             Button({ Assistant.stopLive() }, Modifier.fillMaxWidth().padding(vertical = 10.dp),
