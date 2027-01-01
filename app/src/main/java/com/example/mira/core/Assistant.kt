@@ -429,6 +429,26 @@ object Assistant {
             Action.SCROLL_DOWN -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_DOWN" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_DOWN"; lastExecAt = now; withAccessibility { ui(it.scroll(true)) } }
             Action.SCROLL_UP -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_UP" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_UP"; lastExecAt = now; withAccessibility { ui(it.scroll(false)) } }
             Action.TAP -> withAccessibility { service ->
+                if (cmd.arg == "__WHO_CALLING__") {
+                    val now = System.currentTimeMillis()
+                    val callKeys = listOf("call", "ringing", "incoming", "কল", "कॉल")
+                    val hit = Messages.recent().asReversed().firstOrNull { m ->
+                        now - m.time < 120_000L && callKeys.any { m.text.lowercase().contains(it) || m.sender.lowercase().contains(it) }
+                    }
+                    if (hit != null) {
+                        say("${hit.sender} is calling on ${hit.app}.",
+                            "${hit.app}-এ ${hit.sender} কল করছে।",
+                            "${hit.app} पर ${hit.sender} कॉल कर रहा है।")
+                    } else {
+                        val (res, txt) = service.readScreen()
+                        if (res == UiResult.OK && txt.isNotBlank()) reply(txt.take(220), lang, fromVoice)
+                        else say("I couldn't see an incoming caller right now.",
+                            "এই মুহূর্তে কারো ইনকামিং কল দেখতে পাচ্ছি না।",
+                            "इस समय कोई इनकमिंग कॉल नहीं दिख रही है।")
+                    }
+                    return@withAccessibility
+                }
+                
                 if (cmd.arg == "__NOTIF__") { report(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)); return@withAccessibility }
                 if (cmd.arg == "__QS__") { report(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)); return@withAccessibility }
                 if (cmd.arg.startsWith("__PANEL__:")) { report(PhoneControl.openSystemPanel(app, cmd.arg.removePrefix("__PANEL__:"))); return@withAccessibility }

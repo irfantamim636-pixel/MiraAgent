@@ -129,6 +129,8 @@ object CommandParser {
         Regex("^(.+?) (?:लिखकर )?(?:सर्च|खोज)(?: करो| दो)?$").find(_raw)?.let { return Command(Action.TYPE, "__SUBMIT__:" + it.groupValues[1].trim()) }
         if (Regex("^(?:play (?:the )?(?:first|this|top) video|(?:প্রথম )?ভিডিও(?:টা|টি)? (?:প্লে করো|চালাও)|(?:पहली|पहला|यह) वीडियो (?:चलाओ|प्ले करो))$").matches(_raw))
             return Command(Action.PLAY_VIDEO, "__FIRST__")
+        if (Regex("^(?:who is calling|who's calling|whose call|who called|কে কল করছে|কে ফোন করছে|কার কল(?: আসছে)?|কোন নাম্বার থেকে কল|कौन कॉल कर रहा|किसका कॉल).*$").matches(_raw))
+            return Command(Action.TAP, "__WHO_CALLING__")
         if (Regex("^(?:open |pull down |show )?(?:notification(?:s| bar| shade| panel)?|নোটিফিকেশন(?: বার)?(?: নামাও| খোলো| দেখাও)?)$").matches(_raw))
             return Command(Action.TAP, "__NOTIF__")
         if (Regex("^(?:open |pull down |show )?(?:quick settings|control center|কুইক সেটিংস(?: নামাও| খোলো)?|উপরের সেটিংস(?: নামাও| খোলো)?)$").matches(_raw))
