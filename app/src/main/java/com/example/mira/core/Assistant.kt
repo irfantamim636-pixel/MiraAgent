@@ -491,7 +491,11 @@ object Assistant {
                     val isVideo = cmd.arg.startsWith("__WAVID__:")
                     val who = cmd.arg.removePrefix("__WAVID__:").removePrefix("__WA__:")
                     val label = if (isVideo) "WhatsApp video call" else "WhatsApp call"
-                    confirm(lang.pick("$label $who? Say yes or no.",
+                    if (live.value.active) {
+                        val (ok, name) = PhoneControl.whatsappCall(app, who, isVideo)
+                        if (Prefs.masterOn && ok) say("Calling ${name ?: who} on WhatsApp.", "WhatsApp-এ ${name ?: who}-কে কল করছি।", "WhatsApp पर ${name ?: who} को कॉल कर रही हूँ।")
+                        else say("Could not start WhatsApp call for ${name ?: who}.", "${name ?: who}-কে WhatsApp কল করা যায়নি।", "${name ?: who} को WhatsApp कॉल नहीं हो पाई।")
+                    } else confirm(lang.pick("$label $who? Say yes or no.",
                         "WhatsApp-এ $who কে ${if (isVideo) "ভিডিও " else ""}কল করব? হ্যাঁ বা না বলুন।",
                         "WhatsApp पर $who को ${if (isVideo) "वीडियो " else ""}कॉल करूँ? हाँ या नहीं कहें।"), lang, fromVoice) {
                         val (ok, name) = PhoneControl.whatsappCall(app, who, isVideo)
@@ -502,7 +506,11 @@ object Assistant {
                 if (needs(Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS)) return
                 val contact = PhoneControl.findContact(app, cmd.arg)
                 if (contact == null) say("No contact called ${cmd.arg}.", "${cmd.arg} নামে কোনো কন্টাক্ট নেই।", "${cmd.arg} नाम का संपर्क नहीं है।")
-                else confirm(lang.pick("Call ${contact.name} at ${contact.number}? Say yes or no.", "${contact.name} (${contact.number}) কে কল করব? হ্যাঁ বা না বলুন।",
+                else if (live.value.active) {
+                    if (Prefs.masterOn && PhoneControl.call(app, contact.number))
+                        say("Calling ${contact.name}.", "${contact.name}-কে কল করছি।", "${contact.name} को कॉल कर रही हूँ।")
+                    else failed()
+                } else confirm(lang.pick("Call ${contact.name} at ${contact.number}? Say yes or no.", "${contact.name} (${contact.number}) কে কল করব? হ্যাঁ বা না বলুন।",
                     "${contact.name} (${contact.number}) को कॉल करूँ? हाँ या नहीं कहें।"), lang, fromVoice) { if (Prefs.masterOn && !PhoneControl.call(app, contact.number)) failed() }
             }
             Action.ANSWER -> {
