@@ -706,10 +706,9 @@ object Assistant {
                     val _low = command.lowercase()
                     if (_low.contains("read screen") || _low.contains("what is on") || _low.contains("see screen") || _low.contains("screen text") || _low.contains("স্ক্রিন")) {
                         val svc = MiraAccessibilityService.instance
-                        if (svc == null) { onResult("Accessibility service is OFF"); return@onToolCall }
+                        if (svc == null) return@onToolCall "Accessibility service is OFF"
                         val (r, txt) = svc.readScreenFull()
-                        onResult(if (r == UiResult.OK) "SCREEN TEXT: $txt" else if (r == UiResult.BLOCKED) "Blocked by Payment Shield" else "No readable text found")
-                        return@onToolCall
+                        return@onToolCall if (r == UiResult.OK) "SCREEN TEXT: $txt" else if (r == UiResult.BLOCKED) "Blocked by Payment Shield" else "No readable text found"
                     }
                 val cmd = CommandParser.parse(command)
                 if (cmd.action == Action.REFUSED_TOGGLE) return "refused: security setting cannot be changed by voice"
