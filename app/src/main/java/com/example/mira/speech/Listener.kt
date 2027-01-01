@@ -68,10 +68,7 @@ class Listener(private val context: Context) {
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         if (Prefs.preferOffline && offlineFailedLang != lang) intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        if (Build.VERSION.SDK_INT >= 34) {
-            intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
-            intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, ArrayList(Lang.entries.map { it.tag }))
-        }
+        // Language detection disabled so offline recognition never rejects Bengali.
         r.startListening(intent)
     }
 

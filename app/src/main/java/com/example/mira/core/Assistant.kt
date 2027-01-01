@@ -695,6 +695,14 @@ object Assistant {
             }
             override fun onLevel(level: Float, speaking: Boolean) { Pulse.level.value = level }
             override fun onToolCall(command: String): String {
+                    val _low = command.lowercase()
+                    if (_low.contains("read screen") || _low.contains("what is on") || _low.contains("see screen") || _low.contains("screen text") || _low.contains("স্ক্রিন")) {
+                        val svc = MiraAccessibilityService.instance
+                        if (svc == null) { onResult("Accessibility service is OFF"); return@onToolCall }
+                        val (r, txt) = svc.readScreenFull()
+                        onResult(if (r == UiResult.OK) "SCREEN TEXT: $txt" else if (r == UiResult.BLOCKED) "Blocked by Payment Shield" else "No readable text found")
+                        return@onToolCall
+                    }
                 val cmd = CommandParser.parse(command)
                 if (cmd.action == Action.REFUSED_TOGGLE) return "refused: security setting cannot be changed by voice"
                 if (cmd.action in phoneControl && !Prefs.masterOn) return "Mira master switch is off"

@@ -349,4 +349,26 @@ class MiraAccessibilityService : AccessibilityService() {
     fun answerVoipCall(): UiResult = tapMatchingButton(
         listOf("answer", "accept", "pick up", "receive", "ধরুন", "রিসিভ", "उठाएँ", "रिसीव")
     )
+
+    /** Reads all visible text, button labels, and video titles across the active screen (including Mira itself). Still blocked on PaymentShield apps. */
+    fun readScreenFull(): Pair<UiResult, String> {
+        val roots = windows.orEmpty().mapNotNull { it.root }
+        val active = rootInActiveWindow
+        for (root in roots + listOfNotNull(active)) {
+            val pkg = root.packageName?.toString() ?: continue
+            if (shielded(pkg)) return UiResult.BLOCKED to ""
+        }
+        val target = active ?: roots.firstOrNull { it.packageName != "com.android.systemui" } ?: return UiResult.NOT_FOUND to ""
+        val lines = LinkedHashSet<String>()
+        walk(target) { n ->
+            if (!n.isVisibleToUser || n.isPassword) return@walk
+            val txt = n.text?.toString()?.trim().orEmpty()
+            val desc = n.contentDescription?.toString()?.trim().orEmpty()
+            val hint = n.hintText?.toString()?.trim().orEmpty()
+            val picked = listOf(txt, desc, hint).firstOrNull { it.isNotEmpty() }.orEmpty()
+            if (picked.isNotEmpty()) lines.add(picked)
+        }
+        val result = lines.joinToString(" | ").take(2500)
+        return (if (result.isEmpty()) UiResult.NOT_FOUND else UiResult.OK) to result
+    }
 }
