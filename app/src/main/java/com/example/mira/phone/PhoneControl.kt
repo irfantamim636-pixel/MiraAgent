@@ -199,4 +199,31 @@ object PhoneControl {
         val chat = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$digits")).setPackage("com.whatsapp")
         return start(context, chat) to c.name
     }
+
+    /** Opens Android Quick Settings / Internet / Wi-Fi / Bluetooth / Hotspot / Airplane Mode panels. */
+    fun openSystemPanel(context: Context, kind: String): Boolean {
+        val k = kind.lowercase()
+        val intent = when {
+            k.contains("wifi") || k.contains("wi-fi") || k.contains("ওয়াইফাই") ->
+                if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS)
+            k.contains("data") || k.contains("internet") || k.contains("ডাটা") || k.contains("নেট") ->
+                if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY) else Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)
+            k.contains("bluetooth") || k.contains("ব্লুটুথ") -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            k.contains("airplane") || k.contains("flight") || k.contains("এয়ারপ্লেন") || k.contains("ফ্লাইট") -> Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            k.contains("hotspot") || k.contains("হটস্পট") -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
+            k.contains("location") || k.contains("gps") || k.contains("লোকেশন") -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            else -> if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY) else Intent(Settings.ACTION_SETTINGS)
+        }
+        return start(context, intent)
+    }
+
+    /** Opens a pre-filled WhatsApp message chat directly for the contact. */
+    fun whatsappMessage(context: Context, spoken: String, text: String): Pair<Boolean, String?> {
+        if (!granted(context, Manifest.permission.READ_CONTACTS)) return false to null
+        val c = findContact(context, spoken) ?: return false to null
+        val digits = c.number.filter(Char::isDigit)
+        if (digits.length < 7) return false to c.name
+        val url = "https://api.whatsapp.com/send?phone=$digits&text=" + Uri.encode(text)
+        return start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage("com.whatsapp")) to c.name
+    }
 }

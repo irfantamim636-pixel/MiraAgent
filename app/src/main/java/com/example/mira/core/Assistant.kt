@@ -429,6 +429,9 @@ object Assistant {
             Action.SCROLL_DOWN -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_DOWN" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_DOWN"; lastExecAt = now; withAccessibility { ui(it.scroll(true)) } }
             Action.SCROLL_UP -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_UP" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_UP"; lastExecAt = now; withAccessibility { ui(it.scroll(false)) } }
             Action.TAP -> withAccessibility { service ->
+                if (cmd.arg == "__NOTIF__") { report(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)); return@withAccessibility }
+                if (cmd.arg == "__QS__") { report(service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)); return@withAccessibility }
+                if (cmd.arg.startsWith("__PANEL__:")) { report(PhoneControl.openSystemPanel(app, cmd.arg.removePrefix("__PANEL__:"))); return@withAccessibility }
                 if (cmd.arg.startsWith("__XY__:")) {
                     val parts = cmd.arg.removePrefix("__XY__:").split(",")
                     val px = parts.getOrNull(0)?.toFloatOrNull()

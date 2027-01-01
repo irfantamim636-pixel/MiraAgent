@@ -129,6 +129,12 @@ object CommandParser {
         Regex("^(.+?) (?:लिखकर )?(?:सर्च|खोज)(?: करो| दो)?$").find(_raw)?.let { return Command(Action.TYPE, "__SUBMIT__:" + it.groupValues[1].trim()) }
         if (Regex("^(?:play (?:the )?(?:first|this|top) video|(?:প্রথম )?ভিডিও(?:টা|টি)? (?:প্লে করো|চালাও)|(?:पहली|पहला|यह) वीडियो (?:चलाओ|प्ले करो))$").matches(_raw))
             return Command(Action.PLAY_VIDEO, "__FIRST__")
+        if (Regex("^(?:open |pull down |show )?(?:notification(?:s| bar| shade| panel)?|নোটিফিকেশন(?: বার)?(?: নামাও| খোলো| দেখাও)?)$").matches(_raw))
+            return Command(Action.TAP, "__NOTIF__")
+        if (Regex("^(?:open |pull down |show )?(?:quick settings|control center|কুইক সেটিংস(?: নামাও| খোলো)?|উপরের সেটিংস(?: নামাও| খোলো)?)$").matches(_raw))
+            return Command(Action.TAP, "__QS__")
+        if (Regex("^(?:turn (?:on|off) |toggle |open )?(?:wi-?fi|mobile data|data|internet|bluetooth|hotspot|airplane mode|flight mode|location|gps|ওয়াইফাই|ডাটা|ব্লুটুথ|হটস্পট|এয়ারপ্লেন মোড|লোকেশন)(?: (?:on|off|চালু|বন্ধ|খোলো|করো))?$").matches(_raw))
+            return Command(Action.TAP, "__PANEL__:" + _raw)
         Regex("^(?:whatsapp|হোয়াটসঅ্যাপ(?:ে)?|व्हाट्सएप(?: पर)?) (?:video )?call (.+)$").find(_raw)?.let {
             val tag = if (_raw.contains("video")) "__WAVID__:" else "__WA__:"
             return Command(Action.CALL, tag + it.groupValues[1].trim())
