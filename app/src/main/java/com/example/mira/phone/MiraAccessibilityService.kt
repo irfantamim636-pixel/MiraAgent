@@ -321,4 +321,32 @@ class MiraAccessibilityService : AccessibilityService() {
         pasteBar?.let { runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) } }
         pasteBar = null
     }
+
+    private fun tapMatchingButton(keywords: List<String>): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        root ?: return UiResult.NOT_FOUND
+        var hit: AccessibilityNodeInfo? = null
+        walk(root) { n ->
+            if (hit != null || !n.isVisibleToUser || n.isEditable) return@walk
+            val lbl = nfc("${n.text ?: ""} ${n.contentDescription ?: ""}").lowercase().trim()
+            if (lbl.isNotEmpty() && keywords.any { lbl == it || lbl.contains(it) }) hit = n
+        }
+        val node = hit ?: return UiResult.NOT_FOUND
+        var target: AccessibilityNodeInfo? = node
+        while (target != null && !target.isClickable) target = target.parent
+        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return UiResult.OK
+        val r = Rect().also { node.getBoundsInScreen(it) }
+        return if (!r.isEmpty && gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) UiResult.OK else UiResult.NOT_FOUND
+    }
+
+    /** Ends an active WhatsApp, Messenger, IMO, Instagram, or Telegram audio/video call. */
+    fun endVoipCall(): UiResult = tapMatchingButton(
+        listOf("end call", "hang up", "decline", "reject", "leave call", "disconnect", "cut call", "কল কাটুন", "কেটে দিন", "কॉल काटें", "काट दो")
+    )
+
+    /** Answers an incoming WhatsApp, Messenger, IMO, Instagram, or Telegram audio/video call. */
+    fun answerVoipCall(): UiResult = tapMatchingButton(
+        listOf("answer", "accept", "pick up", "receive", "ধরুন", "রিসিভ", "उठाएँ", "रिसीव")
+    )
 }

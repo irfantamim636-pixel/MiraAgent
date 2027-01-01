@@ -485,8 +485,28 @@ object Assistant {
                 else confirm(lang.pick("Call ${contact.name} at ${contact.number}? Say yes or no.", "${contact.name} (${contact.number}) কে কল করব? হ্যাঁ বা না বলুন।",
                     "${contact.name} (${contact.number}) को कॉल करूँ? हाँ या नहीं कहें।"), lang, fromVoice) { if (Prefs.masterOn && !PhoneControl.call(app, contact.number)) failed() }
             }
-            Action.ANSWER -> { if (!needs(Manifest.permission.ANSWER_PHONE_CALLS)) report(PhoneControl.answerCall(app)) }
-            Action.REJECT -> { if (!needs(Manifest.permission.ANSWER_PHONE_CALLS)) report(PhoneControl.rejectCall(app)) }
+            Action.ANSWER -> {
+                val svc = MiraAccessibilityService.instance
+                val fg = svc?.foregroundPackage().orEmpty().lowercase()
+                val isVoip = listOf("whatsapp", "orca", "messenger", "imo", "telegram", "instagram").any { fg.contains(it) }
+                if (isVoip && svc != null && svc.answerVoipCall() == UiResult.OK) { done(); return }
+                if (!needs(Manifest.permission.ANSWER_PHONE_CALLS)) {
+                    if (PhoneControl.answerCall(app)) done()
+                    else if (svc != null && svc.answerVoipCall() == UiResult.OK) done()
+                    else failed()
+                }
+            }
+            Action.REJECT -> {
+                val svc = MiraAccessibilityService.instance
+                val fg = svc?.foregroundPackage().orEmpty().lowercase()
+                val isVoip = listOf("whatsapp", "orca", "messenger", "imo", "telegram", "instagram").any { fg.contains(it) }
+                if (isVoip && svc != null && svc.endVoipCall() == UiResult.OK) { done(); return }
+                if (!needs(Manifest.permission.ANSWER_PHONE_CALLS)) {
+                    if (PhoneControl.rejectCall(app)) done()
+                    else if (svc != null && svc.endVoipCall() == UiResult.OK) done()
+                    else failed()
+                }
+            }
             Action.READ_MESSAGES -> {
                 val list = Messages.recent().takeLast(5)
                 if (list.isEmpty()) say("No new messages. Notification access must be on to see them.", "নতুন মেসেজ নেই। দেখতে নোটিফিকেশন অ্যাক্সেস চালু থাকতে হবে।", "कोई नया मैसेज नहीं। देखने के लिए नोटिफ़िकेशन एक्सेस चालू होना चाहिए।")
