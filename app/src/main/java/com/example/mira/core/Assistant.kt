@@ -196,7 +196,7 @@ object Assistant {
             return
         }
         if (rest.isEmpty()) {
-            val lang = Lang.detect(heard, Prefs.language)
+            val lang = Prefs.language
             say(lang.pick("Yes?", "বলুন?", "जी?"), lang) { startListening(lang) }
         } else handle(rest, true)
     }
@@ -222,7 +222,7 @@ object Assistant {
     fun handle(input: String, fromVoice: Boolean) {
         val text = input.trim()
         if (text.isEmpty()) return
-        val lang = Lang.detect(text, Prefs.language)
+        val lang = Prefs.language
         val cleaned = CommandParser.stripWake(text, Prefs.wakeName)?.ifEmpty { null } ?: text
         val cmd = CommandParser.parse(cleaned, Connectors.all().filter { it.enabled }.map { it.name })
         add(true, text)

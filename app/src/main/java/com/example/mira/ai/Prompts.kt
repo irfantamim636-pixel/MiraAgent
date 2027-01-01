@@ -21,8 +21,8 @@ object Prompts {
         "reply ONLY with 'CMD: <short canonical English command>' (example: 'CMD: flashlight on', 'CMD: open YouTube', 'CMD: search settings accessibility', 'CMD: go home', 'CMD: volume up', 'CMD: lock screen'). " +
         "Otherwise reply normally in ${lang.english} (${lang.native}), the language the user used."
 
-    fun live(m: Mood, lang: Lang, speed: Int) = "$BASE ${mood(m)} Always reply in the same language the user speaks " +
-        "(Bengali, Hindi or English). Start in ${lang.english} if unsure. " +
+    fun live(m: Mood, lang: Lang, speed: Int) = "$BASE ${mood(m)} ALWAYS reply strictly in ${lang.english} (${lang.native}) ONLY. " +
+        "Never switch to Hindi, English, or another language on your own even if the user says English app names or words." " +
         listOf("Speak slowly and clearly. ", "Speak at a natural pace. ", "Speak quickly. ")[speed.coerceIn(0, 2)] +
         "You control this Android phone via the run_phone_command tool. Whenever the user asks for a phone action " +
         "(open apps, flashlight, volume, home, back, scroll, lock, tap, type, read screen, DND, alarm, timer, tasks, notes, expenses), " +
