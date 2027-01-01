@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -183,6 +184,22 @@ class MiraAccessibilityService : AccessibilityService() {
             val r = Rect().also { b -> it.getBoundsInScreen(b) }
             if (!r.isEmpty && gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) return UiResult.OK
         }
+        val imeRoot = windows.orEmpty().firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.root
+        if (imeRoot != null) {
+            var imeKey: AccessibilityNodeInfo? = null
+            walk(imeRoot) { n ->
+                if (imeKey != null || !n.isVisibleToUser) return@walk
+                val lbl = nfc("${n.text ?: ""} ${n.contentDescription ?: ""}").lowercase().trim()
+                if (lbl.isNotEmpty() && keys.any { lbl == it || lbl.contains(it) }) imeKey = n
+            }
+            if (imeKey != null) {
+                var t: AccessibilityNodeInfo? = imeKey
+                while (t != null && !t.isClickable) t = t.parent
+                if (t?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return UiResult.OK
+                val r = Rect().also { imeKey!!.getBoundsInScreen(it) }
+                if (!r.isEmpty && gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) return UiResult.OK
+            }
+        }
         return UiResult.NOT_FOUND
     }
 
@@ -190,18 +207,49 @@ class MiraAccessibilityService : AccessibilityService() {
         val (root, blocked) = safeRoot()
         if (blocked) return UiResult.BLOCKED
         root ?: return UiResult.NOT_FOUND
-        val h = resources.displayMetrics.heightPixels
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
         var candidate: AccessibilityNodeInfo? = null
         walk(root) { n ->
-            if (candidate != null || !n.isVisibleToUser || !n.isClickable || n.isEditable) return@walk
-            val desc = "${n.text ?: ""} ${n.contentDescription ?: ""}".trim()
+            if (candidate != null || !n.isVisibleToUser || n.isEditable) return@walk
             val r = Rect().also { n.getBoundsInScreen(it) }
-            if (desc.length >= 12 && r.top > h * 0.12 && r.bottom < h * 0.9 && r.height() > 80) candidate = n
+            val desc = "${n.text ?: ""} ${n.contentDescription ?: ""}".trim()
+            val bigCard = r.width() >= w * 0.5 && r.height() >= 180 && r.top > h * 0.14 && r.bottom < h * 0.85
+            if (bigCard && (n.isClickable || desc.length >= 10)) candidate = n
         }
-        val target = candidate ?: return UiResult.NOT_FOUND
-        if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return UiResult.OK
-        val r = Rect().also { target.getBoundsInScreen(it) }
-        return if (!r.isEmpty && gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) UiResult.OK else UiResult.NOT_FOUND
+        if (candidate != null) {
+            var target: AccessibilityNodeInfo? = candidate
+            while (target != null && !target.isClickable) target = target.parent
+            if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return UiResult.OK
+            val r = Rect().also { candidate!!.getBoundsInScreen(it) }
+            if (!r.isEmpty && gesture(r.exactCenterX(), r.exactCenterY(), r.exactCenterX(), r.exactCenterY(), 60)) return UiResult.OK
+        }
+        return if (gesture(w * 0.5f, h * 0.30f, w * 0.5f, h * 0.30f, 60)) UiResult.OK else UiResult.NOT_FOUND
+    }
+
+    /** Invisible mouse tap by screen percentage (0..100). Respects PaymentShield and protected system screens. */
+    fun tapPercent(px: Float, py: Float): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        if (root != null && protectedScreen(root)) return UiResult.PROTECTED
+        val dm = resources.displayMetrics
+        val x = (px.coerceIn(1f, 99f) / 100f) * dm.widthPixels
+        val y = (py.coerceIn(1f, 99f) / 100f) * dm.heightPixels
+        return if (gesture(x, y, x, y, 60)) UiResult.OK else UiResult.NOT_FOUND
+    }
+
+    /** Invisible mouse swipe by screen percentages (0..100). Respects PaymentShield and protected system screens. */
+    fun swipePercent(x1p: Float, y1p: Float, x2p: Float, y2p: Float): UiResult {
+        val (root, blocked) = safeRoot()
+        if (blocked) return UiResult.BLOCKED
+        if (root != null && protectedScreen(root)) return UiResult.PROTECTED
+        val dm = resources.displayMetrics
+        val x1 = (x1p.coerceIn(1f, 99f) / 100f) * dm.widthPixels
+        val y1 = (y1p.coerceIn(1f, 99f) / 100f) * dm.heightPixels
+        val x2 = (x2p.coerceIn(1f, 99f) / 100f) * dm.widthPixels
+        val y2 = (y2p.coerceIn(1f, 99f) / 100f) * dm.heightPixels
+        return if (gesture(x1, y1, x2, y2, 280)) UiResult.OK else UiResult.NOT_FOUND
     }
 
     fun readScreen(): Pair<UiResult, String> {

@@ -156,4 +156,16 @@ object PhoneControl {
         send.clipData = android.content.ClipData.newRawUri("", uri)
         return start(context, Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
+
+    /** Opens YouTube directly on the search results page (bypasses flaky search-bar Enter). */
+    fun youtubeSearch(context: Context, query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return false
+        val direct = Intent(Intent.ACTION_SEARCH)
+            .setPackage("com.google.android.youtube")
+            .putExtra(android.app.SearchManager.QUERY, q)
+        if (start(context, direct)) return true
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))
+        return start(context, web)
+    }
 }

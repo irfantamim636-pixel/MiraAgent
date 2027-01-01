@@ -129,6 +129,12 @@ object CommandParser {
         Regex("^(.+?) (?:लिखकर )?(?:सर्च|खोज)(?: करो| दो)?$").find(_raw)?.let { return Command(Action.TYPE, "__SUBMIT__:" + it.groupValues[1].trim()) }
         if (Regex("^(?:play (?:the )?(?:first|this|top) video|(?:প্রথম )?ভিডিও(?:টা|টি)? (?:প্লে করো|চালাও)|(?:पहली|पहला|यह) वीडियो (?:चलाओ|प्ले करो))$").matches(_raw))
             return Command(Action.PLAY_VIDEO, "__FIRST__")
+        Regex("^(?:tap|click) (?:at )?(\\d{1,3})%?[,\\s]+(\\d{1,3})%?$").find(_raw)?.let {
+            return Command(Action.TAP, "__XY__:" + it.groupValues[1] + "," + it.groupValues[2])
+        }
+        Regex("^swipe (\\d{1,3})%?[,\\s]+(\\d{1,3})%?[,\\s]+(\\d{1,3})%?[,\\s]+(\\d{1,3})%?$").find(_raw)?.let {
+            return Command(Action.TAP, "__SWIPE__:" + it.groupValues[1] + "," + it.groupValues[2] + "," + it.groupValues[3] + "," + it.groupValues[4])
+        }
         var text = normalize(raw)
         text = text.replace(re("^$PLEASE"), "")
         if (forbiddenToggle.any { re("^$it$").matches(text) }) return Command(Action.REFUSED_TOGGLE)

@@ -429,6 +429,17 @@ object Assistant {
             Action.SCROLL_DOWN -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_DOWN" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_DOWN"; lastExecAt = now; withAccessibility { ui(it.scroll(true)) } }
             Action.SCROLL_UP -> { val now = System.currentTimeMillis(); if (lastExecCmd == "SCROLL_UP" && now - lastExecAt < 1200L) return; lastExecCmd = "SCROLL_UP"; lastExecAt = now; withAccessibility { ui(it.scroll(false)) } }
             Action.TAP -> withAccessibility { service ->
+                if (cmd.arg.startsWith("__XY__:")) {
+                    val parts = cmd.arg.removePrefix("__XY__:").split(",")
+                    val px = parts.getOrNull(0)?.toFloatOrNull()
+                    val py = parts.getOrNull(1)?.toFloatOrNull()
+                    if (px != null && py != null) { ui(service.tapPercent(px, py)); return@withAccessibility }
+                }
+                if (cmd.arg.startsWith("__SWIPE__:")) {
+                    val parts = cmd.arg.removePrefix("__SWIPE__:").split(",")
+                    val nums = parts.mapNotNull { it.toFloatOrNull() }
+                    if (nums.size == 4) { ui(service.swipePercent(nums[0], nums[1], nums[2], nums[3])); return@withAccessibility }
+                }
                 val label = service.labelOfMatch(cmd.arg) ?: cmd.arg
                 if (PaymentShield.isRisky(label) || PaymentShield.isRisky(cmd.arg))
                     confirm(lang.pick("Tap \"$label\"? Say yes or no.", "\"$label\" ট্যাপ করব? হ্যাঁ বা না বলুন।", "\"$label\" पर टैप करूँ? हाँ या नहीं कहें।"), lang, fromVoice) {
@@ -439,7 +450,11 @@ object Assistant {
             Action.TYPE -> withAccessibility {
                 when {
                     cmd.arg == "__ENTER__" -> ui(it.submitSearch())
-                    cmd.arg.startsWith("__SUBMIT__:") -> ui(it.type(cmd.arg.removePrefix("__SUBMIT__:"), submit = true))
+                    cmd.arg.startsWith("__SUBMIT__:") -> {
+                        val q = cmd.arg.removePrefix("__SUBMIT__:")
+                        if (it.foregroundPackage().contains("youtube", true)) report(PhoneControl.youtubeSearch(app, q))
+                        else ui(it.type(q, submit = true))
+                    }
                     else -> ui(it.type(cmd.arg))
                 }
             }
