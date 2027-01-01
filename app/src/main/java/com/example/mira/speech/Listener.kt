@@ -55,7 +55,11 @@ class Listener(private val context: Context) {
                 if (mine != session) return
                 end()
                 // 12/13: the offline pack for this language is unsupported or missing; use the online service next time.
-                if (error == 12 || error == 13) offlineFailedLang = lang
+                if ((error == 12 || error == 13) && offlineFailedLang != lang) {
+                    offlineFailedLang = lang
+                    listen(lang, onPartial, onResult, onError)
+                    return
+                }
                 onError(error)
             }
         })
