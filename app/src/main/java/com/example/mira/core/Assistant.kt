@@ -574,7 +574,13 @@ object Assistant {
                 if (needs(PhoneControl.videoPermission)) return
                 val video = PhoneControl.findVideo(app, cmd.arg)
                 when {
-                    video == null -> say("No video named ${cmd.arg}.", "${cmd.arg} নামে কোনো ভিডিও নেই।", "${cmd.arg} नाम का कोई वीडियो नहीं है।")
+                    video == null -> {
+                        val audio = if (PhoneControl.granted(app, PhoneControl.audioPermission)) PhoneControl.findAudio(app, cmd.arg) else null
+                        if (audio != null && PhoneControl.playAudioInMx(app, audio.second, audio.first))
+                            say("Playing ${audio.first}.", "${audio.first} চালাচ্ছি।", "${audio.first} चला रही हूँ।")
+                        else if (!PhoneControl.granted(app, PhoneControl.audioPermission)) { askPermission(PhoneControl.audioPermission); say("Allow audio access, then try again.", "অডিও ফাইল অনুমতি দিন, তারপর আবার বলুন।", "ऑडियो अनुमति दें, फिर दोबारा कहें।") }
+                        else say("No video or music named ${cmd.arg}.", "${cmd.arg} নামে কোনো ভিডিও বা মিউজিক নেই।", "${cmd.arg} नाम का कोई वीडियो या गाना नहीं है।")
+                    }
                     cmd.action == Action.SHARE_VIDEO -> report(PhoneControl.share(app, video.second, "video/*"))
                     PhoneControl.playInMx(app, video.second, video.first) -> say("Playing ${video.first}.", "${video.first} চালাচ্ছি।", "${video.first} चला रही हूँ।")
                     else -> say("MX Player is not installed.", "MX Player ইনস্টল করা নেই।", "MX Player इंस्टॉल नहीं है।")

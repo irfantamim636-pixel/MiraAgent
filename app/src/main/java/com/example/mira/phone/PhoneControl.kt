@@ -226,4 +226,23 @@ object PhoneControl {
         val url = "https://api.whatsapp.com/send?phone=$digits&text=" + Uri.encode(text)
         return start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage("com.whatsapp")) to c.name
     }
+
+    val audioPermission: String
+        get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    fun findAudio(context: Context, name: String): Pair<String, Uri>? {
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        context.contentResolver.query(collection, arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME),
+            "${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?", arrayOf("%${name.trim()}%"), "${MediaStore.Audio.Media.DATE_ADDED} DESC")?.use {
+            if (it.moveToFirst()) return it.getString(1) to ContentUris.withAppendedId(collection, it.getLong(0))
+        }
+        return null
+    }
+
+    fun playAudioInMx(context: Context, uri: Uri, title: String): Boolean =
+        listOf("com.mxtech.videoplayer.pro", "com.mxtech.videoplayer.ad").any { pkg ->
+            runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess &&
+                start(context, Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/*").setPackage(pkg)
+                    .putExtra("title", title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } || start(context, Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
