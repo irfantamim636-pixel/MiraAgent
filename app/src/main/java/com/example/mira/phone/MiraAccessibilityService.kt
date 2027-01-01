@@ -81,8 +81,30 @@ class MiraAccessibilityService : AccessibilityService() {
 
     fun foregroundPackage(): String = safeRoot().first?.packageName?.toString().orEmpty()
 
+
+    private val iconAliases = mapOf(
+        "search" to listOf("search", "find", "explore", "সার্চ", "খুঁজুন", "खोज", "magnifying"),
+        "send" to listOf("send", "send message", "submit", "পাঠাও", "পাঠান", "সেন্ড", "भेजें"),
+        "call" to listOf("call", "voice call", "audio call", "dial", "phone", "কল", "कॉल"),
+        "video call" to listOf("video call", "video", "ভিডিও কল", "वीडियो कॉल"),
+        "mic" to listOf("mic", "microphone", "voice search", "voice message", "record", "মাইক", "ভয়েস"),
+        "like" to listOf("like", "thumbs up", "heart", "favorite", "লাইক", "পছন্দ", "लाइक"),
+        "comment" to listOf("comment", "comments", "reply", "কমেন্ট", "মন্তব্য", "कमेंट"),
+        "share" to listOf("share", "forward", "send to", "শেয়ার", "शेयर"),
+        "play" to listOf("play", "play video", "watch", "resume", "প্লে", "চালাও", "चलाएँ"),
+        "pause" to listOf("pause", "pause video", "stop", "পজ", "থামাও", "रोकें"),
+        "back" to listOf("back", "navigate up", "close", "ব্যাক", "ফিরে যান", "वापस"),
+        "menu" to listOf("menu", "more options", "options", "settings", "সেটিংস", "মেনু", "सेटिंग")
+    )
+
+    private fun expandAliases(wanted: String): List<String> {
+        val group = iconAliases.values.firstOrNull { list -> list.any { wanted == it || wanted.contains(it) } }
+        return if (group != null) (listOf(wanted) + group).distinct() else listOf(wanted)
+    }
+
     private fun find(root: AccessibilityNodeInfo, name: String): AccessibilityNodeInfo? {
         val wanted = nfc(name).lowercase().trim()
+        val candidates = expandAliases(wanted)
         val tokens = wanted.split(Regex("\\s+")).filter { it.length > 1 }
         var exact: AccessibilityNodeInfo? = null
         var partial: AccessibilityNodeInfo? = null
@@ -92,8 +114,8 @@ class MiraAccessibilityService : AccessibilityService() {
             if (!n.isVisibleToUser) return@walk
             for (s in listOfNotNull(n.text, n.contentDescription, n.hintText)) {
                 val v = nfc(s.toString()).lowercase().trim()
-                if (v == wanted && exact == null) exact = n
-                else if (wanted.length > 1 && v.contains(wanted) && partial == null) partial = n
+                if (candidates.any { v == it } && exact == null) exact = n
+                else if (candidates.any { it.length > 1 && v.contains(it) } && partial == null) partial = n
                 else if (tokens.size >= 2) {
                     val score = tokens.count { v.contains(it) }
                     if (score > bestScore) { bestScore = score; best = n }
