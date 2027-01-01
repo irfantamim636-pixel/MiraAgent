@@ -152,7 +152,14 @@ class MiraAccessibilityService : AccessibilityService() {
         val value = if (submit || existing.isBlank()) text else "$existing $text"
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
         val ok = f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (ok && submit) {
+        val hintDesc = nfc("${f.hintText ?: ""} ${f.contentDescription ?: ""}").lowercase()
+        val isSearchBox = hintDesc.contains("search") || hintDesc.contains("সার্চ") || hintDesc.contains("খুঁজুন") || hintDesc.contains("खोज")
+        val fgPkg = root.packageName?.toString().orEmpty().lowercase()
+        if (ok && fgPkg.contains("youtube") && isSearchBox) {
+            PhoneControl.youtubeSearch(this, text)
+            return UiResult.OK
+        }
+        if (ok && (submit || isSearchBox)) {
             Handler(Looper.getMainLooper()).postDelayed({ submitSearch() }, 250)
         }
         return if (ok) UiResult.OK else UiResult.NOT_FOUND
