@@ -463,6 +463,19 @@ object Assistant {
                 if (result == UiResult.OK) reply(text, Lang.detect(text, lang), fromVoice) else ui(result)
             }
             Action.CALL -> {
+                if (cmd.arg.startsWith("__WA__:") || cmd.arg.startsWith("__WAVID__:")) {
+                    if (needs(Manifest.permission.READ_CONTACTS)) return
+                    val isVideo = cmd.arg.startsWith("__WAVID__:")
+                    val who = cmd.arg.removePrefix("__WAVID__:").removePrefix("__WA__:")
+                    val label = if (isVideo) "WhatsApp video call" else "WhatsApp call"
+                    confirm(lang.pick("$label $who? Say yes or no.",
+                        "WhatsApp-এ $who কে ${if (isVideo) "ভিডিও " else ""}কল করব? হ্যাঁ বা না বলুন।",
+                        "WhatsApp पर $who को ${if (isVideo) "वीडियो " else ""}कॉल करूँ? हाँ या नहीं कहें।"), lang, fromVoice) {
+                        val (ok, name) = PhoneControl.whatsappCall(app, who, isVideo)
+                        if (!Prefs.masterOn || !ok) say("Could not start WhatsApp call for ${name ?: who}.", "${name ?: who}-কে WhatsApp কল করা যায়নি।", "${name ?: who} को WhatsApp कॉल नहीं हो पाई।")
+                    }
+                    return
+                }
                 if (needs(Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS)) return
                 val contact = PhoneControl.findContact(app, cmd.arg)
                 if (contact == null) say("No contact called ${cmd.arg}.", "${cmd.arg} নামে কোনো কন্টাক্ট নেই।", "${cmd.arg} नाम का संपर्क नहीं है।")

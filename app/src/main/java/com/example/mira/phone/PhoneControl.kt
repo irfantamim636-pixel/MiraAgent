@@ -168,4 +168,35 @@ object PhoneControl {
         val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))
         return start(context, web)
     }
+
+    /** Places a direct WhatsApp voice or video call using the contact's WhatsApp Data row. */
+    fun whatsappCall(context: Context, spoken: String, video: Boolean = false): Pair<Boolean, String?> {
+        if (!granted(context, Manifest.permission.READ_CONTACTS)) return false to null
+        val q = spoken.trim()
+        val mime = if (video) "vnd.android.cursor.item/vnd.com.whatsapp.video.call"
+            else "vnd.android.cursor.item/vnd.com.whatsapp.voip.call"
+        var rowId: Long? = null
+        var display: String? = null
+        context.contentResolver.query(
+            ContactsContract.Data.CONTENT_URI,
+            arrayOf(ContactsContract.Data._ID, ContactsContract.Data.DISPLAY_NAME),
+            "${ContactsContract.Data.MIMETYPE} = ? AND ${ContactsContract.Data.DISPLAY_NAME} LIKE ?",
+            arrayOf(mime, "%$q%"),
+            null
+        )?.use {
+            if (it.moveToFirst()) { rowId = it.getLong(0); display = it.getString(1) }
+        }
+        if (rowId != null) {
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, rowId!!), mime)
+                .setPackage("com.whatsapp")
+            return start(context, intent) to (display ?: q)
+        }
+        // Fallback: open WhatsApp chat for that number if VoIP row isn't exposed
+        val c = findContact(context, q) ?: return false to null
+        val digits = c.number.filter(Char::isDigit)
+        if (digits.length < 7) return false to c.name
+        val chat = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$digits")).setPackage("com.whatsapp")
+        return start(context, chat) to c.name
+    }
 }

@@ -129,6 +129,22 @@ object CommandParser {
         Regex("^(.+?) (?:लिखकर )?(?:सर्च|खोज)(?: करो| दो)?$").find(_raw)?.let { return Command(Action.TYPE, "__SUBMIT__:" + it.groupValues[1].trim()) }
         if (Regex("^(?:play (?:the )?(?:first|this|top) video|(?:প্রথম )?ভিডিও(?:টা|টি)? (?:প্লে করো|চালাও)|(?:पहली|पहला|यह) वीडियो (?:चलाओ|प्ले करो))$").matches(_raw))
             return Command(Action.PLAY_VIDEO, "__FIRST__")
+        Regex("^(?:whatsapp|হোয়াটসঅ্যাপ(?:ে)?|व्हाट्सएप(?: पर)?) (?:video )?call (.+)$").find(_raw)?.let {
+            val tag = if (_raw.contains("video")) "__WAVID__:" else "__WA__:"
+            return Command(Action.CALL, tag + it.groupValues[1].trim())
+        }
+        Regex("^(?:call|video call) (.+?) (?:on|in) whatsapp$").find(_raw)?.let {
+            val tag = if (_raw.contains("video")) "__WAVID__:" else "__WA__:"
+            return Command(Action.CALL, tag + it.groupValues[1].trim())
+        }
+        Regex("^(?:হোয়াটসঅ্যাপে|হোয়াটসঅ্যাপ থেকে) (.+?)(?:[ -]?কে)? (ভিডিও )?কল (?:দাও|করো|লাগাও|দিন)$").find(_raw)?.let {
+            val tag = if (it.groupValues[2].isNotBlank()) "__WAVID__:" else "__WA__:"
+            return Command(Action.CALL, tag + it.groupValues[1].trim())
+        }
+        Regex("^(?:व्हाट्सएप पर) (.+?) को (वीडियो )?कॉल (?:करो|लगाओ|दो)$").find(_raw)?.let {
+            val tag = if (it.groupValues[2].isNotBlank()) "__WAVID__:" else "__WA__:"
+            return Command(Action.CALL, tag + it.groupValues[1].trim())
+        }
         Regex("^(?:tap|click) (?:at )?(\\d{1,3})%?[,\\s]+(\\d{1,3})%?$").find(_raw)?.let {
             return Command(Action.TAP, "__XY__:" + it.groupValues[1] + "," + it.groupValues[2])
         }
